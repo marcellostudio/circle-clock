@@ -1,0 +1,26 @@
+{
+ "skill": "396d34a6.2728a45c",
+ "harness": "1.1",
+ "name": "Circle Clock",
+ "prompt": "voglio creare un widget per iPhone con il mio Circle Clock: orologio mondiale analogico/digitale, lancetta dei minuti rosa, numeri dentro le lancette, quattro città (San Francisco, New York, Roma, Tokyo), modalità giorno e notte",
+ "look": {
+  "level": 3,
+  "style": "Circle dial",
+  "idea": "The time in your city, read on the Circle Clock dial",
+  "hero": "Round dial with a pink minute capsule and a dark hour disc, numbers inside the hands",
+  "archetype": "picture",
+  "palette": "light grey dial, pink minutes, graphite at night, very dark graphite ground",
+  "type": "default"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1
+  }
+ ]
+}
