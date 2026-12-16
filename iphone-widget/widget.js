@@ -10,6 +10,9 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const toHex = a => "#" + a.map(v => pad(Math.round(Math.max(0, Math.min(255, v))).toString(16))).join("");
 const mix = (a, b, t) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
 const shift = (c, k) => toHex(hex(c).map(v => v + k));
+const lum = c => { const v = hex(c).map(x => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+// the third colour of the overlap: as far toward the wanted colour as the tone still lets the number read across the edge
+const tonedLens = (grey, want) => { for (let a = 1; a > 0; a -= 0.05) { const c = mix(grey, want, a), hi = Math.max(lum(c), lum(grey)), lo = Math.min(lum(c), lum(grey)); if ((hi + 0.05) / (lo + 0.05) <= 1.45) return c; } return grey; };
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 const nightAt = h => { const d = Math.min(ramp(5, 7.5, h), 1 - ramp(17.5, 20.5, h)); return 1 - d * d * (3 - 2 * d); };   // 0 day, 1 night; dusk and dawn are gradients
 const clockOf = (ms, tz) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(ms))) p[type] = +value; return { h: p.hour % 24, m: p.minute, day: Date.UTC(p.year, p.month - 1, p.day) / 864e5, abs: Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) / 36e5 }; };
@@ -21,38 +24,44 @@ const TICKS = []; for (let i = 0; i < 60; i++) { const s = Math.sin(rad(i * 6)),
 const WAVE = []; for (let i = 0; i < 120; i++) { const a = 2 * Math.PI * i / 120, r = 60 + 2.4 * Math.cos(12 * a); WAVE.push([i ? "L" : "M", r3(0.5 + r * Math.sin(a) / 124.8), r3(0.5 - r * Math.cos(a) / 124.8)]); }
 // where the pill edge would cut the hour number: nudge the number away from it, and if there is no room the full grey disc goes on top
 const cut = (th, x, y, len, crit) => { const a = -rad(th), c = Math.cos(a), sn = Math.sin(a); let inn = 0, tot = 0; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const dx = x + i * (5.6 * len / 3), dy = y + j * 2.4, lx = dx * c - dy * sn, ly = dx * sn + dy * c + 0, cy = Math.min(0, Math.max(-33, ly)); tot++; if (Math.hypot(lx, ly - cy) <= 17) inn++; } const f = inn / tot; return f >= crit && f <= 1 - crit; };
-const nudge = (th, x, y, len) => { if (!cut(th, x, y, len, 0.25)) return { ox: 0, oy: 0, flat: false }; const lim = 14.5 - Math.hypot(5.6 * len, 7.2) - 0.5; let best = null; for (let ox = -6; ox <= 6; ox += 0.5) for (let oy = -6; oy <= 6; oy += 0.5) { const d = Math.hypot(ox, oy); if (d > lim) continue; if (!cut(th, x + ox, y + oy, len, 0.12) && (!best || d < best.d)) best = { d, ox, oy }; } return best ? { ox: best.ox, oy: best.oy, flat: false } : { ox: 0, oy: 0, flat: true }; };
+const nudge = (th, x, y, len) => { if (!cut(th, x, y, len, 0.1)) return { ox: 0, oy: 0, flat: false }; const lim = 14.5 - Math.hypot(5.6 * len, 7.2) - 0.5; let best = null; for (let ox = -6; ox <= 6; ox += 0.5) for (let oy = -6; oy <= 6; oy += 0.5) { const d = Math.hypot(ox, oy); if (d > lim) continue; if (!cut(th, x + ox, y + oy, len, 0.05) && (!best || d < best.d)) best = { d, ox, oy }; } return best ? { ox: best.ox, oy: best.oy, flat: false } : { ox: 0, oy: 0, flat: true }; };
 // the overlap of the hour disc and the minute pill, as ONE polygon (one part instead of two)
 const lens = (W, k, phi, px, py, hx, hy, hw, hhh, hh) => {
-  const ph = rad(phi), cp = Math.cos(ph), sp = Math.sin(ph), cd = Math.cos(rad(hh)), sd = Math.sin(rad(hh)), pts = [];
-  const inPill = (x, y) => { const dx = x - px, dy = y - py, u = dx * cp + dy * sp, v = -dx * sp + dy * cp, cu = Math.max(-16.5 * k, Math.min(16.5 * k, u)); return Math.hypot(u - cu, v) <= 17 * k + 0.01; };
+  const ph = rad(phi), cp = Math.cos(ph), sp = Math.sin(ph), cd = Math.cos(rad(hh)), sd = Math.sin(rad(hh));
+  const inPill = (x, y) => { const dx = x - px, dy = y - py, u = dx * cp + dy * sp, v = -dx * sp + dy * cp, cu = Math.max(-16.5 * k, Math.min(16.5 * k, u)); return Math.hypot(u - cu, v) <= 17 * k + 0.001; };
   const inDisc = (x, y) => { const dx = x - hx, dy = y - hy, u = dx * cd + dy * sd, v = -dx * sd + dy * cd; return (u / (hw / 2)) ** 2 + (v / (hhh / 2)) ** 2 <= 1.0001; };
-  for (let i = 0; i < 48; i++) { const t = 2 * Math.PI * i / 48, a = hw / 2 * Math.cos(t), b = hhh / 2 * Math.sin(t), x = hx + a * cd - b * sd, y = hy + a * sd + b * cd; if (inPill(x, y)) pts.push([x, y]); }
-  for (let i = 0; i <= 24; i++) for (const [cx, an] of [[16.5, -Math.PI / 2 + Math.PI * i / 24], [-16.5, Math.PI / 2 + Math.PI * i / 24]]) { const u = (cx + 17 * Math.cos(an)) * k, v = 17 * k * Math.sin(an), x = px + u * cp - v * sp, y = py + u * sp + v * cp; if (inDisc(x, y)) pts.push([x, y]); }
+  const disc = t => { const a = hw / 2 * Math.cos(t), b = hhh / 2 * Math.sin(t); return [hx + a * cd - b * sd, hy + a * sd + b * cd]; };
+  const LL = 33 * k, AR = Math.PI * 17 * k, TOT = 2 * LL + 2 * AR;
+  const pill = f => { let s = f * TOT, u, v; if (s < LL) { u = -16.5 * k + s; v = -17 * k; } else if ((s -= LL) < AR) { const t = -Math.PI / 2 + s / AR * Math.PI; u = 16.5 * k + 17 * k * Math.cos(t); v = 17 * k * Math.sin(t); } else if ((s -= AR) < LL) { u = 16.5 * k - s; v = 17 * k; } else { s -= LL; const t = Math.PI / 2 + s / AR * Math.PI; u = -16.5 * k + 17 * k * Math.cos(t); v = 17 * k * Math.sin(t); } return [px + u * cp - v * sp, py + u * sp + v * cp]; };
+  const pts = [], edge = (at, other, n) => { let prev = null; for (let i = 0; i <= n; i++) { const t = i / n, p = at(t), o = other(p[0], p[1]); if (o) pts.push(p); if (prev && prev.o !== o) { let a = prev.t, b = t; for (let q = 0; q < 22; q++) { const m = (a + b) / 2, pm = at(m); if (other(pm[0], pm[1]) === prev.o) a = m; else b = m; } pts.push(at((a + b) / 2)); } prev = { t, o }; } };
+  edge(t => disc(2 * Math.PI * t), inPill, 90);
+  edge(pill, inDisc, 110);
   if (pts.length < 3) return null;
   const mx = pts.reduce((t, p) => t + p[0], 0) / pts.length, my = pts.reduce((t, p) => t + p[1], 0) / pts.length;
   pts.sort((p, q) => Math.atan2(p[1] - my, p[0] - mx) - Math.atan2(q[1] - my, q[0] - mx));
-  return [...pts.map((p, i) => [i ? "L" : "M", r3(0.5 + p[0] / W), r3(0.5 + p[1] / W)]), ["Z"]];
+  const keep = pts.length > 190 ? pts.filter((p, i) => i % 2 === 0) : pts;
+  return [...keep.map((p, i) => [i ? "L" : "M", r3(0.5 + p[0] / W), r3(0.5 + p[1] / W)]), ["Z"]];
 };
 const alpha = (c, a) => c + pad(Math.round(a * 255).toString(16));
 
 // pulse: after a tap the hour disc squeezes and the minute hand leans, then both bounce back
 const dial = (S, font, c, n, pulse, tap = true) => {
   const k = S / 120, isN = n >= 0.5, th = c.m * 6, hh = (c.h % 12) * 30, q = pulse ? 0.8 : 0;
-  const face = mix("#E5E9EB", "#1E2022", n), hgrey = shift(face, isN ? 140 : -140), hpurple = isN ? WHITE : shift(PINK, -140), ink = isN ? WHITE : DARK;
-  const bump = Math.max(0, 1 - Math.abs(n - 0.5) / 0.3), phi = th - 90 - (pulse ? 5 : 0);
+  const face = mix("#E5E9EB", "#1E2022", n), hgrey = shift(face, isN ? 140 : -140), wantP = isN ? WHITE : shift(PINK, -140), ink = isN ? WHITE : DARK;
+  const bump = Math.max(0, 1 - Math.abs(n - 0.5) / 0.3), tmin = Math.round(c.abs * 60) % 525600, thC = tmin * 6, hhC = Math.floor(tmin / 60) * 30, phi = th - 90 - (pulse ? 5 : 0), phiC = thC - 90 - (pulse ? 5 : 0);   // phiC and hhC never wrap, so the hands go forward through 12 and never spin back
   const hx = 32.98 * k * Math.sin(rad(hh)), hy = -32.98 * k * Math.cos(rad(hh)), px = 16.5 * k * Math.sin(rad(th)), py = -16.5 * k * Math.cos(rad(th));
   const hl = String(c.h % 12 || 12).length, nd = nudge(th, 32.98 * Math.sin(rad(hh)), -32.98 * Math.cos(rad(hh)) + 0, hl), vx = hx - px, vy = hy - py, cs = Math.cos(rad(phi)), sn = Math.sin(rad(phi)), hw = 29 * k * (1 + 0.2 * q), hhh = 29 * k * (1 - 0.2 * q);
-  const lensD = nd.flat ? null : lens(S * 124.8 / 120, k, phi, px, py, hx, hy, hw, hhh, hh);
+  const hpurple = nd.flat ? tonedLens(hgrey, wantP) : wantP;   // pure white or purple; only where the number cannot be moved clear of the edge the tone eases toward the grey
+  const lensD = lens(S * 124.8 / 120, k, phi, px, py, hx, hy, hw, hhh, hh);
   return ZStack({ width: S * 124.8 / 120, height: S * 124.8 / 120 },
     isN ? Circle({ fill: face, width: S, height: S }) : Path({ d: WAVE, fill: face, width: S * 124.8 / 120, height: S * 124.8 / 120 }),
     Circle({ stroke: alpha(ink, 0.22 + 0.4 * bump), lineWidth: 2 * k, dash: [0.8 * k, (2 * Math.PI * 55 / 60 - 0.8) * k], rotation: -90 - 0.4 * 360 / (2 * Math.PI * 55), width: 110 * k, height: 110 * k }),
-    Capsule({ fill: PINK, width: 67 * k, height: 34 * k, rotation: phi, offset: { x: px, y: py }, accentable: true, animation: { curve: "bouncy", value: c.m + (pulse ? 100 : 0) } }),
-    Text(pad(c.m), { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" }),
-    Circle({ fill: hgrey, width: hw, height: hhh, rotation: hh, offset: { x: hx, y: hy }, animation: { curve: "bouncy", value: c.h + (pulse ? 100 : 0) } }),
+    Capsule({ fill: PINK, width: 67 * k, height: 34 * k, rotation: phiC, offset: { x: px, y: py }, accentable: true, animation: { curve: "bouncy", value: c.m + (pulse ? 100 : 0) } }),
+    tap ? Button({ action: "pulse", label: "Circle Clock", style: "plain" }, Text(pad(c.m), { minWidth: 36, minHeight: 36, textAlign: "center", font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" })) : Text(pad(c.m), { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" }),
+    Circle({ fill: hgrey, width: hw, height: hhh, rotation: hhC, offset: { x: hx, y: hy }, animation: { curve: "bouncy", value: c.h + (pulse ? 100 : 0) } }),
     lensD ? Path({ d: lensD, fill: hpurple, width: S * 124.8 / 120, height: S * 124.8 / 120 }) : null,
     Text(String(c.h % 12 || 12), { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02 * (hl > 1 ? 1 : 0), scale: font > 20 ? 0.86 : 1, color: isN ? DARK : WHITE, lineLimit: 1, contentTransition: "numericText", offset: { x: hx + nd.ox * k, y: hy + nd.oy * k } }),
-    tap ? Button({ action: "pulse", label: "Circle Clock" }, Circle({ fill: "clear", width: 36, height: 36 })) : null);
+    null);
 };
 
 widget = {
