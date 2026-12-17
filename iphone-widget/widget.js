@@ -44,6 +44,11 @@ const lens = (W, k, phi, px, py, hx, hy, hw, hhh, hh) => {
 };
 const alpha = (c, a) => c + pad(Math.round(a * 255).toString(16));
 
+// the dial's ticks: stronger by day, a little stronger by night, the dusk stays as it was
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const tickAlpha = (n, bump) => { const o = 0.22 + 0.4 * bump; return o + clamp01((0.3 - n) / 0.3) * (0.55 - o) + clamp01((n - 0.7) / 0.3) * (0.5 - o); };
+// the square's ground follows the dial: lighter grey by day, a little darker by night
+const groundAt = n => ({ linear: [mix("#55555F", "#44444C", n), mix("#2E2E36", "#24242A", n)], from: "top", to: "bottom" });
 // pulse: after a tap the hour disc squeezes and the minute hand leans, then both bounce back
 const dial = (S, font, c, n, pulse, tap = true) => {
   const k = S / 120, isN = n >= 0.5, th = c.m * 6, hh = (c.h % 12) * 30, q = pulse ? 0.8 : 0;
@@ -55,7 +60,7 @@ const dial = (S, font, c, n, pulse, tap = true) => {
   const lensD = lens(S * 124.8 / 120, k, phi, px, py, hx, hy, hw, hhh, hh);
   return ZStack({ width: S * 124.8 / 120, height: S * 124.8 / 120 },
     isN ? Circle({ fill: face, width: S, height: S }) : Path({ d: WAVE, fill: face, width: S * 124.8 / 120, height: S * 124.8 / 120 }),
-    Circle({ stroke: alpha(ink, 0.22 + 0.4 * bump), lineWidth: 2 * k, dash: [0.8 * k, (2 * Math.PI * 55 / 60 - 0.8) * k], rotation: -90 - 0.4 * 360 / (2 * Math.PI * 55), width: 110 * k, height: 110 * k }),
+    Circle({ stroke: alpha(ink, tickAlpha(n, bump)), lineWidth: 2 * k, dash: [0.8 * k, (2 * Math.PI * 55 / 60 - 0.8) * k], rotation: -90 - 0.4 * 360 / (2 * Math.PI * 55), width: 110 * k, height: 110 * k }),
     Capsule({ fill: PINK, width: 67 * k, height: 34 * k, rotation: phiC, offset: { x: px, y: py }, accentable: true, animation: { curve: "bouncy", value: c.m + (pulse ? 100 : 0) } }),
     tap ? Button({ action: "pulse", label: "Circle Clock", style: "plain" }, Text(pad(c.m), { minWidth: 36, minHeight: 36, textAlign: "center", font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" })) : Text(pad(c.m), { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" }),
     Circle({ fill: hgrey, width: hw, height: hhh, rotation: hhC, offset: { x: hx, y: hy }, animation: { curve: "bouncy", value: c.h + (pulse ? 100 : 0) } }),
@@ -83,7 +88,7 @@ widget = {
             Text(CITIES[sel][0], { font: 20, weight: "semibold", color: WHITE, lineLimit: 1, minScale: 0.7, textAlign: "center", maxWidth: "infinity" }),
             Text(note, { font: 15, color: { color: WHITE, opacity: 0.55 }, lineLimit: 2, lineGap: 2, textAlign: "center", maxWidth: "infinity" }))));
     }
-    return ZStack({ ...FULL, fullBleed: true, padding: 0, containerBackground: GROUND, tint: PINK, design: "rounded" },
+    return ZStack({ ...FULL, fullBleed: true, padding: 0, containerBackground: groundAt(nightAt(c.h + c.m / 60)), tint: PINK, design: "rounded" },
       dial(S, S > 200 ? 48 : 28, c, nightAt(c.h + c.m / 60), ctx.state.pulse === 1));
   },
 };
