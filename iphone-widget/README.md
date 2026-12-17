@@ -4,8 +4,10 @@ A world clock widget for your iPhone Home Screen, made with Claude's custom widg
 
 ![Circle Clock iPhone widget: day, dusk and night](images/circle-clock-widget.png)
 
-- **Small:** one big dial with the time where you are. Tap the minute number for the bounce.
-- **Medium:** one big dial on the left and the city on the right: San Francisco, New York, Rome, Tokyo. Tap the right side to move to the next city. It opens on Rome.
+- **Small:** one big dial with the time where you are. Tap the pink minute hand and the sun turns by one crest while the minute ticks turn a little.
+- **Medium:** the same dial on the left; on the right the city with its date. Tap the dial for the same turn, tap the city to move to the next one: where you are, New York, Tokyo, San Francisco.
+- **Large and extra large:** one big dial with your city and the date under it.
+- **Your city:** the first city is where you are. The widget asks for your location (about 1 km is enough) and shows the city name; if you say no, it shows Rome.
 - **Day, dusk and night:** the day dial has the twelve-crest wave, like the sun; at dusk it turns mid grey; at night it becomes a plain graphite circle.
 - **Three colors:** where the hour disc crosses the minute capsule, a third color appears: purple by day, white at night, as on the website.
 
@@ -32,11 +34,11 @@ Claude custom widgets are in beta. You need a Pro, Max or Ultra plan, iOS 26.4 o
 2. Attach `widget.js` and `widget.json` from this folder and ask Claude to create the widget from them.
 3. Add the "Widgets" widget from Claude to your Home Screen, touch and hold it, choose Edit Widget, and pick Circle Clock.
 
-To change the cities, edit the `CITIES` list at the top of `widget.js` (and `HOME`, the index of the city shown first).
+To change the cities, edit the `CITIES` list at the top of `widget.js`. The slot `HOME` (Rome by default) is replaced by the city where you are, so you only choose the other three.
 
 ## What it cannot do
 
-A widget is a still picture that iOS redraws, so it cannot run continuous animation. The rim wave and the serpentine minute hand of the [website version](https://www.marcello.design/manifesto/circle-clock) are not possible here, and the bounce at each minute change and at the tap depends on iOS.
+A widget is a still picture that iOS redraws, so it cannot run continuous animation. The rim wave and the serpentine minute hand of the [website version](https://www.marcello.design/manifesto/circle-clock) are not possible here, and the turn of the sun and the ticks at a tap depends on iOS: it can arrive a moment late, and sometimes it does not animate.
 
 ## FAQ
 

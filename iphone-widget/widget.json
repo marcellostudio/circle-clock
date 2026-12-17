@@ -1,5 +1,5 @@
 {
- "skill": "90c5cee9.2f3e4f89",
+ "skill": "94bc71aa.49c5a832",
  "harness": "1.1",
  "name": "Circle Clock",
  "prompt": "voglio creare un widget per iPhone con il mio Circle Clock: orologio mondiale analogico/digitale, lancetta dei minuti rosa, numeri dentro le lancette, quattro città (San Francisco, New York, Roma, Tokyo), modalità giorno e notte",
@@ -13,7 +13,7 @@
   "type": "default"
  },
  "hosts": [],
- "location": false,
+ "location": true,
  "settings": [],
  "connector": null,
  "updates": [
@@ -21,6 +21,11 @@
    "kind": "clock",
    "origin": "inferred",
    "every": 1
+  },
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 15
   }
  ]
 }
