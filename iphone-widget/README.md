@@ -4,7 +4,7 @@ A world clock widget for your iPhone Home Screen, made with Claude's custom widg
 
 ![Circle Clock iPhone widget: day, dusk and night](images/circle-clock-widget.png)
 
-- **Small:** one big dial with the time where you are. Tap the pink minute hand and the sun turns by one crest while the minute ticks turn a little.
+- **Small:** one big dial with the time where you are. Tap the dial and the sun turns by one crest while the minute ticks turn a little.
 - **Medium:** the same dial on the left; on the right the city with its date. Tap the dial for the same turn, tap the city to move to the next one: where you are, New York, Tokyo, San Francisco.
 - **Large and extra large:** one big dial with your city and the date under it.
 - **Your city:** the first city is where you are. The widget asks for your location (about 1 km is enough) and shows the city name; if you say no, it shows Rome.

@@ -53,6 +53,8 @@ const clamp01 = x => Math.max(0, Math.min(1, x));
 const tickAlpha = (n, bump) => { const o = 0.22 + 0.4 * bump; return o + clamp01((0.3 - n) / 0.3) * (0.55 - o) + clamp01((n - 0.7) / 0.3) * (0.5 - o); };
 // the square's ground follows the dial: lighter grey by day, a little darker by night
 const groundAt = n => ({ linear: [mix("#55555F", "#44444C", n), mix("#2E2E36", "#24242A", n)], from: "top", to: "bottom" });
+// the tap answers at once: short animations (0.35 s and 0.45 s), the same on every size
+const SPIN_WAVE = 0.35, SPIN_TICKS = 0.45;
 // pulse: after a tap the hour disc squeezes and the minute hand leans, then both bounce back
 const dial = (S, font, c, n, pulse, tap = true, anim = true, extra = {}, spin = 0) => {
   const k = S / 120, isN = n >= 0.5, th = c.m * 6, hh = (c.h % 12) * 30, q = pulse ? 0.8 : 0;
@@ -61,19 +63,19 @@ const dial = (S, font, c, n, pulse, tap = true, anim = true, extra = {}, spin = 
   const hx = 32.98 * k * Math.sin(rad(hh)), hy = -32.98 * k * Math.cos(rad(hh)), px = 16.5 * k * Math.sin(rad(th)), py = -16.5 * k * Math.cos(rad(th));
   const hl = String(c.h % 12 || 12).length, nd = nudge(th, 32.98 * Math.sin(rad(hh)), -32.98 * Math.cos(rad(hh)) + 0, hl), vx = hx - px, vy = hy - py, cs = Math.cos(rad(phi)), sn = Math.sin(rad(phi)), hw = 29 * k * (1 + 0.2 * q), hhh = 29 * k * (1 - 0.2 * q);
   const hpurple = nd.flat ? tonedLens(hgrey, wantP) : wantP;   // pure white or purple; only where the number cannot be moved clear of the edge the tone eases toward the grey
-  const MT = { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" };
+  const MT = { font, weight: "bold", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02, scale: font > 20 ? 0.86 : 1, color: DARK, lineLimit: 1, contentTransition: "numericText" };
   const ca = Math.cos(rad(-phi)), sa = Math.sin(rad(-phi)), mx = ca * -px - sa * -py, my = sa * -px + ca * -py;   // the minute number, kept at the dial's center and upright inside the turned hand
   const lensD = lens(S * 124.8 / 120, k, phi, px, py, hx, hy, hw, hhh, hh);
   return ZStack({ width: S * 124.8 / 120, height: S * 124.8 / 120, ...extra },
-    isN ? Circle({ fill: face, width: S, height: S }) : Path({ d: WAVE, fill: face, width: S * 124.8 / 120, height: S * 124.8 / 120, rotation: (spin % 11) * 30, animation: spin ? { curve: "easeOut", duration: spin % 11 ? 1.6 : 0, value: spin } : undefined }),
-    Path({ d: TICKS, stroke: alpha(ink, tickAlpha(n, bump)), lineWidth: 0.9 * k, lineCap: "butt", width: S, height: S, rotation: (spin % 5) * 60, animation: spin ? { curve: "easeOut", duration: spin % 5 ? 2 : 0, value: spin } : undefined }),
-    tap ? Button({ action: "spin", label: "Circle Clock", style: "plain" },   // the pink hand itself is the control: nothing new shows on a tap
-      ZStack({ width: 67 * k, height: 34 * k, rotation: phi, offset: { x: px, y: py } }, Capsule({ fill: PINK, width: 67 * k, height: 34 * k, accentable: true }), Text(MIN[c.m], { ...MT, rotation: -phi, offset: { x: mx, y: my } }))) : Capsule({ fill: PINK, width: 67 * k, height: 34 * k, rotation: phi, offset: { x: px, y: py }, accentable: true }),
-    tap ? null : Text(MIN[c.m], MT),
+    isN ? Circle({ fill: face, width: S, height: S }) : Path({ d: WAVE, fill: face, width: S * 124.8 / 120, height: S * 124.8 / 120, rotation: (spin % 11) * 30, animation: spin ? { curve: "easeOut", duration: spin % 11 ? SPIN_WAVE : 0, value: spin } : undefined }),
+    Path({ d: TICKS, stroke: alpha(ink, tickAlpha(n, bump)), lineWidth: 0.9 * k, lineCap: "butt", width: S, height: S, rotation: (spin % 5) * 60, animation: spin ? { curve: "easeOut", duration: spin % 5 ? SPIN_TICKS : 0, value: spin } : undefined }),
+    Capsule({ fill: PINK, width: 67 * k, height: 34 * k, rotation: phi, offset: { x: px, y: py }, accentable: true }),
+    Text(MIN[c.m], MT),
     Circle({ fill: hgrey, width: hw, height: hhh, rotation: hhC, offset: { x: hx, y: hy }, }),
     lensD ? Path({ d: lensD, fill: hpurple, width: S * 124.8 / 120, height: S * 124.8 / 120 }) : null,
-    Text(HRS[c.h % 12], { font, weight: "medium", design: "rounded", fontWidth: "condensed", tracking: -font * 0.02 * (hl > 1 ? 1 : 0), scale: font > 20 ? 0.86 : 1, color: isN ? DARK : WHITE, lineLimit: 1, contentTransition: "numericText", offset: { x: hx + nd.ox * k, y: hy + nd.oy * k } }),
-    null);
+    Text(HRS[c.h % 12], { ...MT, color: isN ? DARK : WHITE, offset: { x: hx + nd.ox * k, y: hy + nd.oy * k } }),   // same font, weight and size as the minutes: only the color differs
+    // the whole dial is the control: a round, clear button over the face, as big as the dial
+    tap ? Button({ action: "spin", label: "Circle Clock", style: "plain" }, Circle({ fill: "clear", width: S, height: S })) : null);
 };
 
 widget = {
@@ -92,9 +94,9 @@ widget = {
       const nx = nightAt(x.h + x.m / 60);
       return HStack({ ...FULL, fullBleed: true, padding: { leading: 0, trailing: 20, vertical: 0 }, spacing: 8, containerBackground: groundAt(nx), tint: PINK, design: "rounded" },
         // the same dial as the square, same size and place; on a new city the whole dial dissolves into the next one
-        dial(S, 28, x, nx, false, true, false, { width: 162, height: 162, id: "city" + sel, transition: "opacity", animation: { curve: "easeOut", duration: 0.25, value: sel } }, ctx.state.spin ?? 0),
+        dial(S, 28, x, nx, false, true, false, { width: 162, height: 162, id: "city" + sel, transition: "opacity", animation: { curve: "easeOut", duration: 0.2, value: sel } }, ctx.state.spin ?? 0),
         Button({ action: "next", height: 138, maxWidth: "infinity", label: "Next city" },
-          Text(cityName + "\n" + date, { font: 20, weight: "semibold", color: WHITE, lineLimit: 4, lineGap: 4, textAlign: "center", maxWidth: "infinity", id: "label" + sel, privacy: true, transition: "opacity", animation: { curve: "easeOut", duration: 0.25, value: sel } })));
+          Text(cityName + "\n" + date, { font: 20, weight: "semibold", color: WHITE, lineLimit: 4, lineGap: 4, textAlign: "center", maxWidth: "infinity", id: "label" + sel, privacy: true, transition: "opacity", animation: { curve: "easeOut", duration: 0.2, value: sel } })));
     }
     const nc = nightAt(c.h + c.m / 60), spin = ctx.state.spin ?? 0;
     if (ctx.family === "small") return ZStack({ ...FULL, fullBleed: true, padding: 0, containerBackground: groundAt(nc), tint: PINK, design: "rounded" }, dial(S, 28, c, nc, false, true, true, {}, spin));
