@@ -72,7 +72,7 @@ widget = {
   actions: { pulse(ctx) { ctx.state.pulse = 1; }, next(ctx) { ctx.state.city = ((ctx.state.city ?? HOME) + 1) % CITIES.length; } },
   timeline(ctx) { const t0 = Math.floor(ctx.now / 60000) * 60000, n = 60; return [{ at: ctx.now + 1500, state: { pulse: 0 } }, ...Array.from({ length: n }, (_, i) => ({ at: t0 + (i + 1) * 60000, state: { pulse: 0 } }))]; },   // the squeeze goes back after 1.5 s, then 1 picture for each minute
   render(ctx) {
-    const c = clockOf(ctx.now + SHIFT * 3600000, ctx.timeZone), S = Math.min(ctx.width, ctx.height) - 12;
+    const c = clockOf(ctx.now + SHIFT * 3600000, ctx.timeZone), S = Math.min(ctx.width, ctx.height) - 24;
     if (ctx.family === "medium") {
       const sel = ctx.state.city ?? HOME, x = clockOf(ctx.now + SHIFT * 3600000, CITIES[sel][1]), dd = x.day - c.day, hrs = Math.round((x.abs - c.abs) * 2) / 2;
       const note = (dd === 0 ? "Today" : dd > 0 ? "Tomorrow" : "Yesterday") + "\n" + (hrs >= 0 ? "+" : "") + hrs + "HRS";
